@@ -1,0 +1,55 @@
+{
+  "seed_version": "2026.12.01",
+  "welford_priors": {
+    "flow_velocity_kts": {
+      "count": 48,
+      "mean": 1.45,
+      "m2": 26.88,
+      "eps": 1e-08
+    },
+    "salinity_psu": {
+      "count": 48,
+      "mean": 23.8,
+      "m2": 720.0,
+      "eps": 1e-08
+    },
+    "depth_m": {
+      "count": 48,
+      "mean": 1.65,
+      "m2": 18.4,
+      "eps": 1e-08
+    },
+    "wind_shear_kts": {
+      "count": 48,
+      "mean": 1.15,
+      "m2": 14.2,
+      "eps": 1e-08
+    }
+  },
+  "scoring_weights": {
+    "base_logit": 0.55,
+    "flow_fit": 0.35,
+    "salinity_stability": 0.15,
+    "depth_clearance": 0.25,
+    "wind_shear_penalty": -0.30,
+    "board_match_bonus": 0.28,
+    "skill_headroom_bonus": 0.22
+  },
+  "skill_rank_map": {
+    "beginner": 1,
+    "intermediate": 2,
+    "advanced": 3
+  },
+  "canopy_types": [
+    "rhizophora_arch",
+    "avicennia_open",
+    "kandelia_tunnel",
+    "bruguiera_lagoon"
+  ],
+  "board_presets_ft": {
+    "allround_10_6": 10.5,
+    "touring_11_6": 11.5,
+    "expedition_12_6": 12.5,
+    "sprint_14_0": 14.0
+  }
+}

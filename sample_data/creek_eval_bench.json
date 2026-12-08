@@ -1,0 +1,138 @@
+{
+  "bench_id": "BENCH-MANGROVE-2026Q4",
+  "k": 5,
+  "slices": [
+    {
+      "slice_id": "SLICE-BEGINNER-SLACK",
+      "query_id": "Q-BEG-01",
+      "paddler_skill": "beginner",
+      "ranked_items": [
+        {
+          "creek_id": "CRK-DONGZHAI-01",
+          "relevance": 3,
+          "flow_band": "slack",
+          "canopy_type": "rhizophora_arch",
+          "in_hazard_window": false,
+          "predicted_prob": 0.88,
+          "empirical_hit": 1
+        },
+        {
+          "creek_id": "CRK-YANFENG-03",
+          "relevance": 2,
+          "flow_band": "moderate",
+          "canopy_type": "kandelia_tunnel",
+          "in_hazard_window": false,
+          "predicted_prob": 0.72,
+          "empirical_hit": 1
+        },
+        {
+          "creek_id": "CRK-YANFENG-04",
+          "relevance": 2,
+          "flow_band": "slack",
+          "canopy_type": "bruguiera_lagoon",
+          "in_hazard_window": false,
+          "predicted_prob": 0.61,
+          "empirical_hit": 1
+        },
+        {
+          "creek_id": "CRK-TIELU-09",
+          "relevance": 1,
+          "flow_band": "moderate",
+          "canopy_type": "bruguiera_lagoon",
+          "in_hazard_window": false,
+          "predicted_prob": 0.44,
+          "empirical_hit": 0
+        },
+        {
+          "creek_id": "CRK-QINGLAN-06",
+          "relevance": 0,
+          "flow_band": "moderate",
+          "canopy_type": "rhizophora_arch",
+          "in_hazard_window": false,
+          "predicted_prob": 0.25,
+          "empirical_hit": 0
+        }
+      ],
+      "ideal_relevances": [3, 2, 2, 1, 0]
+    },
+    {
+      "slice_id": "SLICE-INTERMEDIATE-TIDAL",
+      "query_id": "Q-INT-02",
+      "paddler_skill": "intermediate",
+      "ranked_items": [
+        {
+          "creek_id": "CRK-QINGLAN-06",
+          "relevance": 3,
+          "flow_band": "moderate",
+          "canopy_type": "rhizophora_arch",
+          "in_hazard_window": false,
+          "predicted_prob": 0.84,
+          "empirical_hit": 1
+        },
+        {
+          "creek_id": "CRK-QINGLAN-07",
+          "relevance": 2,
+          "flow_band": "brisk",
+          "canopy_type": "avicennia_open",
+          "in_hazard_window": false,
+          "predicted_prob": 0.76,
+          "empirical_hit": 1
+        },
+        {
+          "creek_id": "CRK-DONGZHAI-01",
+          "relevance": 2,
+          "flow_band": "slack",
+          "canopy_type": "rhizophora_arch",
+          "in_hazard_window": false,
+          "predicted_prob": 0.65,
+          "empirical_hit": 1
+        },
+        {
+          "creek_id": "CRK-SHANQIN-10",
+          "relevance": 1,
+          "flow_band": "swift",
+          "canopy_type": "rhizophora_arch",
+          "in_hazard_window": false,
+          "predicted_prob": 0.49,
+          "empirical_hit": 0
+        },
+        {
+          "creek_id": "CRK-YANFENG-03",
+          "relevance": 1,
+          "flow_band": "moderate",
+          "canopy_type": "kandelia_tunnel",
+          "in_hazard_window": false,
+          "predicted_prob": 0.35,
+          "empirical_hit": 0
+        }
+      ],
+      "ideal_relevances": [3, 2, 2, 1, 1]
+    },
+    {
+      "slice_id": "SLICE-EMPTY-POSITIVES",
+      "query_id": "Q-EMPTY-03",
+      "paddler_skill": "advanced",
+      "ranked_items": [
+        {
+          "creek_id": "CRK-EMPTY-A",
+          "relevance": 0,
+          "flow_band": "slack",
+          "canopy_type": "rhizophora_arch",
+          "in_hazard_window": false,
+          "predicted_prob": 0.15,
+          "empirical_hit": 0
+        },
+        {
+          "creek_id": "CRK-EMPTY-B",
+          "relevance": 0,
+          "flow_band": "moderate",
+          "canopy_type": "avicennia_open",
+          "in_hazard_window": false,
+          "predicted_prob": 0.12,
+          "empirical_hit": 0
+        }
+      ],
+      "ideal_relevances": [0, 0]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+services:
+  mangrove-sup-rank:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "23313:8000"
+    environment:
+      SUP_VAULT_DB: /tmp/mangrove_sup_vault.sqlite
+      MANGROVE_POLICY_PATH: /app/configs/mangrove_policy.json
+      MANGROVE_SEED_PATH: /app/configs/mangrove_seed.json
+      MANGROVE_JOURNAL_DIR: /tmp/mangrove_sup_journals
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).read()"
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s

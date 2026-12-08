@@ -1,0 +1,60 @@
+{
+  "policy_id": "mangrove-sup-rank-default",
+  "version": 1,
+  "effective_utc": "2026-12-01T00:00:00Z",
+  "slate_size": 6,
+  "flow_band_thresholds": {
+    "slack_max_kts": 0.8,
+    "moderate_max_kts": 1.8,
+    "brisk_max_kts": 3.0
+  },
+  "flow_band_quotas": {
+    "slack": 0.25,
+    "moderate": 0.40,
+    "brisk": 0.25,
+    "swift": 0.10
+  },
+  "diversity_limits": {
+    "max_consecutive_flow_band": 1,
+    "max_consecutive_canopy": 2,
+    "scatter_window": 3
+  },
+  "calibration": {
+    "temperature": 1.65,
+    "ood_energy_threshold": 6.5,
+    "ood_z_norm_limit": 5.5,
+    "safety_prob_floor": 0.18
+  },
+  "floodtide_rerank": {
+    "freshness_half_life_minutes": 90.0,
+    "max_telemetry_age_minutes": 360.0,
+    "backflow_penalty_weight": 0.35,
+    "strict_half_open_windows": true
+  },
+  "hazard_windows": [
+    {
+      "window_id": "HW-DONGZHAI-SURGE-AM",
+      "creek_id": "CRK-DONGZHAI-02",
+      "start_utc": "2026-12-07T06:00:00Z",
+      "end_utc": "2026-12-07T07:30:00Z",
+      "hazard_type": "flood_bore_backflow",
+      "peak_backflow_kts": 3.9
+    },
+    {
+      "window_id": "HW-YANFENG-EBB-NOON",
+      "creek_id": "CRK-YANFENG-05",
+      "start_utc": "2026-12-07T08:00:00Z",
+      "end_utc": "2026-12-07T09:15:00Z",
+      "hazard_type": "narrow_channel_rip",
+      "peak_backflow_kts": 3.4
+    },
+    {
+      "window_id": "HW-TIELU-KINGTIDE-PM",
+      "creek_id": "CRK-TIELU-08",
+      "start_utc": "2026-12-07T10:00:00Z",
+      "end_utc": "2026-12-07T11:30:00Z",
+      "hazard_type": "tidal_eddy_reversal",
+      "peak_backflow_kts": 4.2
+    }
+  ]
+}

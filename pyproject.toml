@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mangrove-sup-rank"
+version = "0.1.0"
+description = "Stand-up paddleboard mangrove tide-creek fine ranking, flowband diversity mixing, and floodtide window reranking engine"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
