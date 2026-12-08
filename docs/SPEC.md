@@ -12,6 +12,8 @@
 
 ### 1.2 水道候选 (`CreekCandidate`)
 - `flow_velocity_kts >= 0.0`，`salinity_psu >= 0.0`，`depth_m > 0.0`，`wind_shear_kts >= 0.0`，`channel_width_m > 0.0`，全部须为有限浮点数。
+- 流速支持多单位上报：除遗留字段 `flow_velocity_kts`（节）外，可使用 `flow_velocity`（或 `flow_velocity_value`）配合 `flow_velocity_unit`（`kts|m/s|km/h` 及常见别名）。入参阶段统一按精确海里定义（`1 kn = 1852 m / 3600 s`）规范化为节，并在候选上保留 `flow_velocity_raw` 与 `flow_velocity_unit` 作为溯源依据。同一物理读数无论以何种单位送达，规范化后的节值、流速分档、评分与推荐顺序必须完全一致（边界处采用相对容差 `1e-9` 吸附到阈值）。
+- `region_id`：可选的本溪/区域标识；存在时启用区域先验收缩融合与信任门控。
 - `canopy_type`: `"rhizophora_arch" | "avicennia_open" | "kandelia_tunnel" | "bruguiera_lagoon"`。
 - `min_board_ft <= board_length_ft <= max_board_ft`，否则以 `BOARD_LENGTH_MISMATCH` 隔离。
 - `skill_rank >= SKILL_TIERS[skill_floor]`，否则以 `SKILL_FLOOR_EXCEEDED` 隔离。
@@ -48,12 +50,28 @@ $$q_b^{(0)} = \lfloor K \tilde{p}_b \rfloor, \quad r_b = K \tilde{p}_b - q_b^{(0
 - $\text{DCG}@k = \sum_{i=1}^{\min(k, n)} \frac{2^{\text{rel}_i} - 1}{\log_2(i + 1)}$；当 $\text{IDCG}@k \le 0$ 时返回 `ndcg_at_k = null` 与状态码 `EMPTY_POSITIVES_SKIPPED`，不计入宏平均分子分母，避免 `0/0` 异常。
 - $\text{ILD}@k = \frac{2}{m(m-1)} \sum_{1 \le i < j \le m} \left(0.5 \cdot \mathbb{I}[\text{band}_i \ne \text{band}_j] + 0.5 \cdot \mathbb{I}[\text{canopy}_i \ne \text{canopy}_j]\right)$。
 
+### 2.6 融合流式校准、并行合并与无偏样本方差
+- 多特征 Welford 在**单趟融合循环**内更新，仅保留每特征定长的 `count/mean/M2` 数值状态，额外内存与读数条数无关（$O(\text{num\_features})$）；默认四特征路径采用标量展开热循环，10 万条读数校准耗时较逐特征多趟实现下降不少于 30%，且统计量与逐特征实现保持一致。
+- 并行（Chan）合并规则（结合律）：对两个累加器 $(n_a,\mu_a,M_{2,a})$、$(n_b,\mu_b,M_{2,b})$，令 $\delta=\mu_b-\mu_a$，
+$$n=n_a+n_b,\quad \mu=\mu_a+\delta\frac{n_b}{n},\quad M_2=M_{2,a}+M_{2,b}+\delta^2\frac{n_a n_b}{n}$$
+分批送达的读数经分片累加器合并后，与整批单趟校准的 `count/mean/M2` 在相对容差内一致，保证分批不变性。
+- 无偏样本方差采用 Bessel 校正 $s^2=M_2/(n-1)$（$n<2$ 时为 0），总体方差仍为 $M_2/n$；两者对常数平移严格不变，故盐度基值整体抬高不改变方差，窄溪评分不随之漂移。
+
+### 2.7 本溪读数信任门控（系统自主采信）
+- 系统依据本溪有效样本量 $n_\ell$ 自主决定采信程度，门控阈值 `min_samples_shrink`（默认 8）、`min_samples_full`（默认 30），窄溪判定宽度 `narrow_width_m`（默认 4.5 m）：
+  - $n_\ell < \text{min\_samples\_shrink}$：`gated`，本溪权重 $w_\ell=0$，沿用全区冻结基准，避免样本稀少的窄溪被错误封航；
+  - $\text{min\_samples\_shrink} \le n_\ell < \text{min\_samples\_full}$：`shrink`，经验贝叶斯线性收缩 $w_\ell=(n_\ell-\text{min\_samples\_shrink})/(\text{min\_samples\_full}-\text{min\_samples\_shrink})\in(0,1)$；
+  - $n_\ell \ge \text{min\_samples\_full}$：`full`，$w_\ell=1$，完全采信本溪统计，使新出现的急流不被全区基准掩盖。
+- 融合均值 $\tilde\mu=(1-w_\ell)\mu_g+w_\ell\mu_\ell$；融合方差以全区总体方差与本溪无偏样本方差按同权重加权。窄溪（宽度 `< narrow_width_m`）在 `gated` 下额外记录 `NARROW_CREEK_BASELINE_RETAINED`；流速超过 `swift_kts`（默认 3.0 kt）记录 `LOCAL_SWIFT_SIGNAL_DETECTED`，若仍处门控期则记录 `SWIFT_SIGNAL_HELD_PENDING_SAMPLE_SUFFICIENCY`。
+- 每次决策的区域、特征、门控档位、双方样本量与权重、融合/本地/全区统计量及原因码随归一化报告输出，并写入哈希链审计日志的 `local_trust_evidence`，排航结果可直接查到采信依据。
+
 ## 3. 错误码与 HTTP / CLI 契约
 
 ### 3.1 常见诊断与异常码
 | 状态/原因码 | 触发模块 | 含义 |
 |---|---|---|
 | `BOARD_LENGTH_MISMATCH` | `paddler_ctx_prep` | 桨板长度超出水道允许区间 |
+| `UNSUPPORTED_VELOCITY_UNIT` | `paddler_ctx_prep` | 流速读数携带不被支持的单位标识 |
 | `SKILL_FLOOR_EXCEEDED` | `paddler_ctx_prep` | 领队技能低于水道最低准入等级 |
 | `OOD_HYDRO_ENVELOPE` | `channel_safety_ranker` | 自由能或标准化范数超过分布包络阈值 |
 | `FLOOD_SURGE_ACTIVE` | `floodtide_rerank` | 出发或行程与半开涨潮急流窗相交 |

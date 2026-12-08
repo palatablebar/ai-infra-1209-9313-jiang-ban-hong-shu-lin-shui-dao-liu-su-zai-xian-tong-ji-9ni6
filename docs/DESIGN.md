@@ -28,10 +28,17 @@
 | 涨潮急流窗口端点重叠判定 | 闭区间端点重复命中导致安全时段被误删或漏删 | 全链路统一采用 UTC 半开区间 `[start, end)` 进行归属与交集检测 | `src/mangrove_sup_rank/floodtide_rerank/service.py` | `tests/test_floodtide_rerank.py::TestFloodtideRerank::test_half_open_window_boundary_exclusion` |
 | 策略并发修改与陈旧配置缓存 | 过期版本号覆盖新策略，或下游沿用旧缓存 | `BEGIN IMMEDIATE` 版本号乐观锁拒旧；配置变更生成新 `config_hash` 并驱逐下游缓存 | `src/mangrove_sup_rank/mangrove_policy_vault/service.py` | `tests/test_mangrove_policy_vault.py::TestMangrovePolicyVault::test_stale_version_optimistic_lock_rejected` |
 | 不可写数据库目录降级 | 只读或异常父路径导致服务启动崩溃 | 初始化与写入异常时自动降级为内存状态与临时原子 JSON 快照，并记录回退状态 | `src/mangrove_sup_rank/mangrove_db.py` | `tests/test_end_to_end.py::TestEndToEnd::test_unwritable_db_path_graceful_fallback` |
+| 同一读数以节/m·s⁻¹/km·h⁻¹ 分批送达 | 单位换算或阈值边界浮点差导致流带、评分、排序在单位切换后变化 | intake 阶段以精确海里因子规范化为节并保留原始单位溯源；分档边界用相对容差吸附，保证单位与分批不变性 | `src/mangrove_sup_rank/paddler_ctx_prep/units.py`、`src/mangrove_sup_rank/current_welford_norm/service.py` | `tests/test_velocity_units.py`、`tests/test_invariance_end_to_end.py` |
+| 十万级读数校准耗时与内存 | 逐特征多趟遍历 + 保留读数列表导致耗时高、内存随批量增长 | 单趟融合 Welford（四特征标量展开热循环）+ 仅留存定长累加器，Chan 并行合并支持分片校准 | `src/mangrove_sup_rank/current_welford_norm/local_trust.py` | `tests/test_streaming_calibration_trust.py::TestStreamingCalibration` |
+| 全区基准掩盖新急流 / 过早采信本溪误封窄溪 | 固定全区先验对环境漂移失敏，小样本本溪统计又不稳定 | 有效样本量三档信任门控（gated/shrink/full）+ 经验贝叶斯收缩，窄溪门控保留基准、急流信号挂起待证，成熟区域完全采信 | `src/mangrove_sup_rank/current_welford_norm/local_trust.py` | `tests/test_streaming_calibration_trust.py::TestLocalTrustGate` |
+| 采信决策缺乏可追溯依据 | 排航结论无法解释为何采用/拒绝本溪读数 | 信任档位、双方样本量、权重、统计量与原因码进入归一化报告并写入哈希链 `local_trust_evidence` | `src/mangrove_sup_rank/sup_rank_journal/service.py`、`src/mangrove_sup_rank/pipeline.py` | `tests/test_invariance_end_to_end.py::TestRankingInvariance::test_trust_rationale_is_in_normalization_and_journal` |
 
 ## 4. 核心一致性与工程不变式
 - **有向无环图（DAG）与版本单调传播**：编排层启动时以三色深度优先搜索校验阶段依赖拓扑无环；策略发布与回滚均生成严格单调递增版本号与确定性 `config_hash`，并在 `channel_safety_ranker`、`floodtide_rerank` 与 `sup_rank_journal` 三处缓存同步失效校验。
 - **配额守恒与批不变性**：流速分档整数配额在任意榜单长度与比例下严格守恒；冻结先验模式下同一水道的单样本安全分与自由能在单条与带填充批处理间完全一致。
+- **单位与分批不变性**：同一物理流速读数无论以节、m·s⁻¹ 还是 km·h⁻¹ 上报，或拆分为多个批次送达，规范化节值、流速分档、安全评分与最终推荐顺序保持一致；分片 Welford 经 Chan 结合律合并后与整批校准等价（相对容差内）。
+- **无偏方差与窄溪稳定性**：总体方差 `M2/n` 与无偏样本方差 `M2/(n-1)` 对常数平移严格不变，盐度基值整体抬高不改变方差；门控态窄溪沿用固定全区基准，其标准化结果与批次同伴无关、不被小样本本溪统计误封。
+- **自主采信与审计闭环**：本溪读数的采信档位完全由系统依据有效样本量决定（gated/shrink/full），决策证据随归一化报告输出并被 SHA-256 哈希链绑定，任何对采信依据的篡改都会使链核验失败。
 - **审计链完整性与原子导出**：日志条目以 SHA-256 逐条链接 `prev_hash`，导出采用同目录临时文件、`fsync` 与 `os.replace` 原子替换。
 
 ## 5. 当前范围与运行边界

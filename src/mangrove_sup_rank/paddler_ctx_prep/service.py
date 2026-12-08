@@ -17,6 +17,7 @@ from .contracts import (
     epoch_to_utc_iso,
     parse_utc_epoch,
 )
+from .units import VelocityUnitError, canonicalize_velocity_unit, to_knots
 
 
 def _as_finite_float(raw: Any, field_name: str, reasons: list[str]) -> float:
@@ -110,6 +111,33 @@ def _build_pad_candidate(idx: int, raw: dict[str, Any]) -> CreekCandidate:
     )
 
 
+def _resolve_flow_velocity(raw: dict[str, Any], reasons: list[str]) -> tuple[float, float | None, str]:
+    """Resolve a current-speed reading in any supported unit into canonical knots.
+
+    Accepts either the legacy ``flow_velocity_kts`` field or the unit-explicit
+    ``flow_velocity`` / ``flow_velocity_value`` pair with ``flow_velocity_unit``. The same
+    physical reading therefore normalizes to identical knots (and flow band) regardless of
+    the unit the buoy used to report it.
+    """
+    explicit_value = raw.get("flow_velocity", raw.get("flow_velocity_value"))
+    if explicit_value is not None:
+        raw_value = _as_finite_float(explicit_value, "flow_velocity", reasons)
+        try:
+            unit = canonicalize_velocity_unit(raw.get("flow_velocity_unit"))
+        except VelocityUnitError as exc:
+            reasons.append(str(exc))
+            unit = "kts"
+        try:
+            return to_knots(raw_value, unit), raw_value, unit
+        except VelocityUnitError:
+            reasons.append("NON_FINITE_FLOW_VELOCITY")
+            return raw_value, raw_value, unit
+
+    # Legacy/default path: value already expressed in knots.
+    kts_value = _as_finite_float(raw.get("flow_velocity_kts"), "flow_velocity_kts", reasons)
+    return kts_value, kts_value, "kts"
+
+
 def intake_creek_candidates(raw_payload: dict[str, Any]) -> IntakeBatchResult:
     """Validate and filter candidate mangrove creeks against paddler board & skill constraints."""
     if not isinstance(raw_payload, dict):
@@ -153,7 +181,7 @@ def intake_creek_candidates(raw_payload: dict[str, Any]) -> IntakeBatchResult:
             reasons.append("DUPLICATE_CREEK_ID")
         seen_ids.add(creek_id)
 
-        flow_kts = _as_finite_float(raw.get("flow_velocity_kts"), "flow_velocity_kts", reasons)
+        flow_kts, flow_raw, flow_unit = _resolve_flow_velocity(raw, reasons)
         salinity_psu = _as_finite_float(raw.get("salinity_psu"), "salinity_psu", reasons)
         depth_m = _as_finite_float(raw.get("depth_m"), "depth_m", reasons)
         wind_shear_kts = _as_finite_float(raw.get("wind_shear_kts", 0.0), "wind_shear_kts", reasons)
@@ -247,6 +275,9 @@ def intake_creek_candidates(raw_payload: dict[str, Any]) -> IntakeBatchResult:
                 board_fit_bonus=round(board_fit_bonus, 6),
                 skill_headroom=skill_headroom,
                 is_pad=False,
+                flow_velocity_raw=flow_raw,
+                flow_velocity_unit=flow_unit,
+                region_id=str(raw.get("region_id", "")).strip(),
             )
         )
 

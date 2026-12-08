@@ -80,6 +80,7 @@ def record_ranking_decision(
     policy_snapshot: PolicySnapshot,
     ood_rejected_ids: Sequence[str] = (),
     quarantined_ids: Sequence[str] = (),
+    local_trust_evidence: Sequence[dict[str, Any]] = (),
 ) -> JournalEntry:
     """Append a hash-chained ranking decision entry to the vault journal."""
     existing = store.list_journal_entries()
@@ -96,6 +97,9 @@ def record_ranking_decision(
         "quarantined_ids": list(quarantined_ids),
         "max_flow_band_streak": rerank_result.max_flow_band_streak,
         "departure_utc": rerank_result.departure_utc,
+        # Audit basis for local-vs-global prior adoption; bound into the hash chain so any
+        # tampering with the trust rationale breaks chain verification.
+        "local_trust_evidence": [dict(item) for item in local_trust_evidence],
     }
     entry_hash = compute_entry_hash(
         entry_id=entry_id,

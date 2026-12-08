@@ -32,8 +32,39 @@ class WelfordAccumulatorState:
         return max(0.0, self.m2 / float(self.count))
 
     @property
+    def sample_variance(self) -> float:
+        """Unbiased Bessel-corrected sample variance M2/(n-1); 0.0 when n < 2."""
+        if self.count < 2:
+            return 0.0
+        return max(0.0, self.m2 / float(self.count - 1))
+
+    @property
     def std(self) -> float:
         return math.sqrt(self.variance + self.eps)
+
+    def merged_with(self, other: "WelfordAccumulatorState") -> "WelfordAccumulatorState":
+        """Parallel-combine two Welford accumulators (Chan et al.) with no re-read of data.
+
+        The merge is associative, so calibrating a batch whole or as shards merged in any
+        order yields the same (count, mean, M2) up to floating-point order effects, which
+        keeps split-batch and whole-batch calibration consistent.
+        """
+        if other.count == 0:
+            return self
+        if self.count == 0:
+            return other
+        n_a, n_b = self.count, other.count
+        n_total = n_a + n_b
+        delta = other.mean - self.mean
+        merged_mean = self.mean + delta * (n_b / n_total)
+        merged_m2 = self.m2 + other.m2 + (delta * delta) * (n_a * n_b / n_total)
+        return WelfordAccumulatorState(
+            feature_name=self.feature_name,
+            count=n_total,
+            mean=merged_mean,
+            m2=max(0.0, merged_m2),
+            eps=self.eps,
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -42,6 +73,7 @@ class WelfordAccumulatorState:
             "mean": self.mean,
             "m2": self.m2,
             "variance": self.variance,
+            "sample_variance": self.sample_variance,
             "std": self.std,
             "eps": self.eps,
         }
@@ -61,6 +93,9 @@ class NormalizedCreekFeatures:
     is_pad: bool
     used_frozen_prior: bool
     variance_floor_triggered: bool
+    region_id: str = ""
+    velocity_unit: str = "kts"
+    trust_mode: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -74,6 +109,9 @@ class NormalizedCreekFeatures:
             "is_pad": self.is_pad,
             "used_frozen_prior": self.used_frozen_prior,
             "variance_floor_triggered": self.variance_floor_triggered,
+            "region_id": self.region_id,
+            "velocity_unit": self.velocity_unit,
+            "trust_mode": self.trust_mode,
         }
 
 
@@ -86,6 +124,7 @@ class NormalizationBatchReport:
     feature_states: dict[str, WelfordAccumulatorState]
     mode: str
     zero_variance_features: tuple[str, ...]
+    region_trust: tuple[Any, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -93,5 +132,6 @@ class NormalizationBatchReport:
             "mode": self.mode,
             "zero_variance_features": list(self.zero_variance_features),
             "feature_states": {k: v.to_dict() for k, v in self.feature_states.items()},
+            "region_trust": [r.to_dict() for r in self.region_trust],
             "normalized": [item.to_dict() for item in self.normalized],
         }

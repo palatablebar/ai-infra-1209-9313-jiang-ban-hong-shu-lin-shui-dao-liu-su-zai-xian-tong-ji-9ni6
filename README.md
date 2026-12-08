@@ -9,7 +9,7 @@
 | 子系统包 | 职责 | 对外入口 |
 |---|---|---|
 | `paddler_ctx_prep` | 领队技能分级、桨板长度（ft）解析、潮沟水道候选入参校验与约束裁剪 | `POST /api/creeks/intake` |
-| `current_welford_norm` | 基于 Welford 单趟在线归约的流速（节）与盐度（PSU）特征稳健归一化 | `POST /api/features/normalize` |
+| `current_welford_norm` | 基于 Welford 单趟在线归约的流速（节/m·s⁻¹/km·h⁻¹ 自动规范化）与盐度（PSU）特征稳健归一化；融合流式校准（定长内存、分片可合并）与本溪读数样本量信任门控 | `POST /api/features/normalize` |
 | `channel_safety_ranker` | 批不变单样本精排打分、平移 LogSumExp/Softmax 稳定概率、温度缩放校准与 Helmholtz 自由能 OOD 拒识 | `POST /api/rank/score` |
 | `flowband_div_mixer` | 流速分档（缓流/中流/快流/急流）最大余额配额守恒分配与滑动窗树冠植被打散 | `POST /api/rank/diversify` |
 | `floodtide_rerank` | UTC 半开区间 `[start, end)` 急流倒灌危险窗口剔除与潮汐新鲜度指数衰减重排 | `POST /api/rerank/floodtide` |
@@ -48,8 +48,15 @@ PYTHONPATH=src python3 -m unittest discover -s tests -p "test_*.py" -v
 
 ## 目录布局
 
-- `configs/`: 流速配额、涨潮窗口与校准先验配置（`mangrove_policy.json`、`mangrove_seed.json`）
+- `configs/`: 流速配额、涨潮窗口与校准先验配置（`mangrove_policy.json`、`mangrove_seed.json`，含 `local_trust` 信任门控阈值）
 - `sample_data/`: 常规水道候选集、退化压力测试集与离线评测基准数据集
 - `src/mangrove_sup_rank/`: 8 个独立领域子包、SQLite WAL 状态存储、DAG 编排管线、CLI 与 HTTP 服务
 - `docs/`: 工程设计文档（`DESIGN.md`）与数学/接口契约规格（`SPEC.md`）
 - `tests/`: 每子包独立单元测试与端到端回归测试
+
+## 关键工程不变式
+
+- **单位/分批不变性**：同一物理流速以节、m·s⁻¹ 或 km·h⁻¹ 上报，或拆成多批送达，规范化节值、流速分档、评分与推荐顺序完全一致（见 `tests/test_velocity_units.py`、`tests/test_invariance_end_to_end.py`）。
+- **无偏方差与窄溪稳定**：Welford 总体方差 `M2/n` 与 Bessel 无偏样本方差 `M2/(n-1)` 对常数平移严格不变，盐度基值抬高不改变方差；门控态窄溪沿用全区基准、不被小样本误封。
+- **流式校准性能**：单趟融合 Welford 仅保留定长累加器，额外内存不随读数条数增长；10 万条四特征校准较逐特征多趟实现提速约 49%（门槛 ≥30%），分片经 Chan 结合律合并与整批等价。
+- **自主采信可审计**：本溪读数按有效样本量在 `gated → shrink → full` 三档间由系统自主采信，决策依据写入归一化报告与哈希链日志 `local_trust_evidence`，排航结果可直接回溯。

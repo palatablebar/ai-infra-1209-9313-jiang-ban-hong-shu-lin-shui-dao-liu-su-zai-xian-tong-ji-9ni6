@@ -1,5 +1,11 @@
 {
   "seed_version": "2026.12.01",
+  "local_trust": {
+    "min_samples_shrink": 8,
+    "min_samples_full": 30,
+    "narrow_width_m": 4.5,
+    "swift_kts": 3.0
+  },
   "welford_priors": {
     "flow_velocity_kts": {
       "count": 48,

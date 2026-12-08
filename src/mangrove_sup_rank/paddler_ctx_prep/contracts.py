@@ -83,12 +83,20 @@ class CreekCandidate:
     board_fit_bonus: float
     skill_headroom: int
     is_pad: bool = False
+    # Provenance for unit-canonical flow velocity: raw reading, its declared unit and the
+    # canonical knots value actually used downstream.
+    flow_velocity_raw: float | None = None
+    flow_velocity_unit: str = "kts"
+    region_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "creek_id": self.creek_id,
             "creek_name": self.creek_name,
             "flow_velocity_kts": self.flow_velocity_kts,
+            "flow_velocity_raw": self.flow_velocity_raw,
+            "flow_velocity_unit": self.flow_velocity_unit,
+            "region_id": self.region_id,
             "salinity_psu": self.salinity_psu,
             "depth_m": self.depth_m,
             "wind_shear_kts": self.wind_shear_kts,

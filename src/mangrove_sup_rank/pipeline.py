@@ -12,7 +12,12 @@ from mangrove_sup_rank.channel_safety_ranker.service import (
     ChannelSafetyCache,
     rank_creek_candidates,
 )
-from mangrove_sup_rank.current_welford_norm.service import normalize_creek_features
+from mangrove_sup_rank.current_welford_norm.local_trust import calibrate_region_priors
+from mangrove_sup_rank.current_welford_norm.service import (
+    normalize_creek_features,
+    priors_from_seed_dict,
+)
+from mangrove_sup_rank.current_welford_norm.contracts import DEFAULT_EPS
 from mangrove_sup_rank.floodtide_rerank.service import (
     FloodtideRerankCache,
     rerank_for_floodtide,
@@ -190,11 +195,36 @@ class MangroveSupPipeline:
 
         intake = intake_creek_candidates(raw_payload)
         priors = self.seed_config.get("welford_priors") or {}
+        trust_cfg = self.seed_config.get("local_trust") or {}
+        region_reports = None
+        region_prior_states = None
+        if freeze_priors and priors and any(c.region_id for c in intake.accepted if not c.is_pad):
+            global_states = priors_from_seed_dict(priors, eps=DEFAULT_EPS)
+            region_reports = calibrate_region_priors(
+                intake.accepted,
+                global_priors=global_states,
+                min_samples_shrink=int(trust_cfg.get("min_samples_shrink", 8)),
+                min_samples_full=int(trust_cfg.get("min_samples_full", 30)),
+                narrow_width_m=float(trust_cfg.get("narrow_width_m", 4.5)),
+                swift_kts=float(
+                    trust_cfg.get(
+                        "swift_kts",
+                        float(
+                            (snapshot.payload.get("flow_band_thresholds") or {}).get(
+                                "brisk_max_kts", 3.0
+                            )
+                        ),
+                    )
+                ),
+                eps=DEFAULT_EPS,
+            )
+            region_prior_states = global_states
         norm_report = normalize_creek_features(
             intake_result=intake,
-            priors=priors if freeze_priors else None,
+            priors=(region_prior_states or priors) if freeze_priors else None,
             flow_thresholds=snapshot.payload.get("flow_band_thresholds"),
             freeze_priors=freeze_priors,
+            region_reports=region_reports,
         )
         safety_result = rank_creek_candidates(
             intake_result=intake,
@@ -219,12 +249,14 @@ class MangroveSupPipeline:
 
         journal_entry_dict: dict[str, Any] | None = None
         if record_journal:
+            trust_evidence = [report.to_dict() for report in (region_reports or {}).values()]
             entry = record_ranking_decision(
                 store=self.store,
                 rerank_result=rerank_result,
                 policy_snapshot=snapshot,
                 ood_rejected_ids=[item.creek_id for item in safety_result.ood_rejected],
                 quarantined_ids=[item.creek_id for item in intake.quarantined],
+                local_trust_evidence=trust_evidence,
             )
             journal_entry_dict = entry.to_dict()
 
